@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Use ASCII hyphen-minus (U+002D, `-`) for minus signs in project files. Replace Unicode minus signs (U+2212) with ASCII hyphen-minus when editing.
+
 This file provides guidance to coding agents when working with code in this repository.
 
 ## Project Overview

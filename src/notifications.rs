@@ -85,10 +85,12 @@ pub fn temperature_error_body(payload: &str) -> String {
     let code = serde_json::from_str::<serde_json::Value>(payload).ok().and_then(|v| v["value"].as_f64());
     let reason = match code {
         Some(1.0) => "initialization failed",
-        Some(2.0) => "open circuit",
-        Some(3.0) => "short circuit",
-        Some(4.0) => "open and short circuit",
+        Some(2.0) => "open circuit or out of range",
+        Some(3.0) => "short-circuit",
+        Some(4.0) => "open/out-of-range and short-circuit",
         Some(5.0) => "invalid or out-of-range reading",
+        Some(6.0) => "I2C read failed for the status register",
+        Some(7.0) => "I2C read failed for the temperature register",
         _ => "unknown fault",
     };
     format!("Temperature sensor error: {reason}")
@@ -389,9 +391,9 @@ mod tests {
     fn temperature_notification_names_each_fault() {
         for (code, reason) in [
             (1, "initialization failed"),
-            (2, "open circuit"),
-            (3, "short circuit"),
-            (4, "open and short circuit"),
+            (2, "open circuit or out of range"),
+            (3, "short-circuit"),
+            (4, "open/out-of-range and short-circuit"),
             (5, "invalid or out-of-range reading"),
         ] {
             assert_eq!(
