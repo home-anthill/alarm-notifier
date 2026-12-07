@@ -61,3 +61,26 @@ async fn alarm_preferences_pending_events_and_acknowledgement_use_test_database(
 
     clean_test_keys(&mut con).await;
 }
+
+#[tokio::test]
+async fn silencing_one_feature_leaves_the_other_feature_enabled() {
+    let mut con = redis_connection().await;
+    let device = "device-with-two-features";
+    let key = alarm_settings_key(device, "first", true);
+    let _: () = con.hset(&key, "notificationSilenced", "true").await.expect("seed alarm setting");
+    let mut features = ["first", "second"].map(|feature| Online {
+        api_token: "api-token".to_string(),
+        device_uuid: device.to_string(),
+        feature_uuid: feature.to_string(),
+        fcm_token: "fcm-token".to_string(),
+        notification_silenced: false,
+        created_at: 1,
+        modified_at: 2,
+    });
+
+    apply_notification_preferences(&con, &mut features, true).await.expect("read alarm settings");
+    assert!(features[0].notification_silenced);
+    assert!(!features[1].notification_silenced);
+
+    let _: () = con.del(&key).await.expect("remove alarm setting");
+}
