@@ -159,6 +159,9 @@ fn convert_devices_features_to_json(devices: &[NotificationDevice]) -> String {
             if let Some(alarm_type) = &device.alarm_type {
                 value["alarmType"] = json!(alarm_type);
             }
+            if !device.text_lines.is_empty() {
+                value["textLines"] = json!(device.text_lines);
+            }
             value
         })
         .collect::<Vec<_>>();
@@ -183,6 +186,7 @@ mod tests {
             created_at: 1,
             modified_at: 2,
             alarm_type: None,
+            text_lines: Vec::new(),
         }
     }
 
@@ -221,6 +225,25 @@ mod tests {
             r#"[{"alarmType":"motion","createdAt":1,"deviceUuid":"device-a","featureUuid":"feature-a","modifiedAt":2}]"#,
             devices
         );
+    }
+
+    #[test]
+    fn text_alarm_history_preserves_report_lines() {
+        let alarm = crate::models::alarm::AlarmEvent {
+            id: "event".into(),
+            api_token: "api-token".into(),
+            device_uuid: "device-a".into(),
+            feature_uuid: "feature-a".into(),
+            alarm_type: "text".into(),
+            payload: r#"{"lines":["Protocol: LG2","","    +3088 -9710"]}"#.into(),
+            created_at: 1,
+            received_at: 2,
+            fcm_token: "fcm-token".into(),
+        };
+
+        let devices = convert_devices_features_to_json(&[NotificationDevice::from(&alarm)]);
+        let devices: serde_json::Value = serde_json::from_str(&devices).unwrap();
+        assert_eq!(devices[0]["textLines"], serde_json::json!(["Protocol: LG2", "", "    +3088 -9710"]));
     }
 
     #[test]

@@ -19,6 +19,7 @@ fn device(api_token: &str, device_uuid: &str, feature_uuid: &str) -> Notificatio
         created_at: 1710000000001,
         modified_at: 1710000000002,
         alarm_type: None,
+        text_lines: Vec::new(),
     }
 }
 

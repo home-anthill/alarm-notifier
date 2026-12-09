@@ -42,8 +42,8 @@ envy = "^0.4.2"
 # The "derive" feature is only required when
 # using #[derive(Serialize, Deserialize)] to make Serde work with structs
 # and enums defined in your crate.
-serde = { version = "^1.0.229", features = ["derive"] }
-serde_json = "^1.0.154"
+serde = { version = "^1.0.230", features = ["derive"] }
+serde_json = "^1.0.157"
 
 [dev-dependencies]
 http = "^1.6.0"
