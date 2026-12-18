@@ -171,10 +171,12 @@ async fn main() -> Result<(), rocket::Error> {
                     continue;
                 }
             };
-            for ((fcm_token, alarm_type), events) in build_alarm_batches(pending_alarms) {
+            for ((fcm_token, alarm_type, recovered), events) in build_alarm_batches(pending_alarms) {
                 let event_count = events.len();
                 let title = "home anthill".to_string();
-                let body = if matches!(alarm_type.as_str(), "temperature-status") && event_count == 1 {
+                let body = if recovered {
+                    alarm_notifier::notifications::temperature_recovery_body(event_count)
+                } else if alarm_type == "temperature-status" && event_count == 1 {
                     // in case of a single temperature error event, use the specific body
                     // to show a detailed message about the temperature error itself
                     alarm_notifier::notifications::temperature_error_body(&events[0].payload)

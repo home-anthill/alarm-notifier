@@ -58,10 +58,15 @@ pub fn offline_notification_body(device_count: usize) -> String {
     }
 }
 
-pub fn build_alarm_batches(events: Vec<AlarmEvent>) -> BTreeMap<(String, String), Vec<AlarmEvent>> {
+pub fn build_alarm_batches(events: Vec<AlarmEvent>) -> BTreeMap<(String, String, bool), Vec<AlarmEvent>> {
     let mut batches = BTreeMap::new();
     for event in events {
-        batches.entry((event.fcm_token.clone(), event.alarm_type.clone())).or_insert_with(Vec::new).push(event);
+        let recovered =
+            event.alarm_type == "temperature-status" && temperature_status_code(&event.payload) == Some(0.0);
+        batches
+            .entry((event.fcm_token.clone(), event.alarm_type.clone(), recovered))
+            .or_insert_with(Vec::new)
+            .push(event);
     }
     batches
 }
@@ -81,9 +86,20 @@ pub fn alarm_notification_body(alarm_type: &str, event_count: usize) -> String {
     }
 }
 
+fn temperature_status_code(payload: &str) -> Option<f64> {
+    serde_json::from_str::<serde_json::Value>(payload).ok().and_then(|v| v["value"].as_f64())
+}
+
+pub fn temperature_recovery_body(event_count: usize) -> String {
+    if event_count == 1 {
+        "Temperature sensor recovered".to_string()
+    } else {
+        format!("{event_count} temperature sensor recovery events")
+    }
+}
+
 pub fn temperature_error_body(payload: &str) -> String {
-    let code = serde_json::from_str::<serde_json::Value>(payload).ok().and_then(|v| v["value"].as_f64());
-    let reason = match code {
+    let reason = match temperature_status_code(payload) {
         Some(1.0) => "initialization failed",
         Some(2.0) => "open circuit or out of range",
         Some(3.0) => "short-circuit",
@@ -106,7 +122,7 @@ mod tests {
 
     use super::{
         alarm_notification_body, build_alarm_batches, build_offline_by_fcm_token_map, offline_notification_body,
-        temperature_error_body,
+        temperature_error_body, temperature_recovery_body,
     };
     use crate::db::online::filter_offline;
     use crate::models::alarm::AlarmEvent;
@@ -354,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn alarm_batches_group_by_recipient_and_type() {
+    fn alarm_batches_group_by_recipient_type_and_recovery() {
         let event = |id: &str, token: &str, alarm_type: &str| AlarmEvent {
             id: id.to_string(),
             api_token: "api-token".to_string(),
@@ -367,14 +383,22 @@ mod tests {
             fcm_token: token.to_string(),
         };
 
+        let mut fault = event("4", "fcm-a", "temperature-status");
+        fault.payload = serde_json::json!({"value": 2}).to_string();
+        let mut recovery = event("5", "fcm-a", "temperature-status");
+        recovery.payload = serde_json::json!({"value": 0.0}).to_string();
         let batches = build_alarm_batches(vec![
             event("1", "fcm-a", "motion"),
             event("2", "fcm-a", "motion"),
             event("3", "fcm-a", "thermostat-mode-error"),
+            fault,
+            recovery,
         ]);
 
-        assert_eq!(2, batches.len());
-        assert_eq!(2, batches[&("fcm-a".to_string(), "motion".to_string())].len());
+        assert_eq!(4, batches.len());
+        assert_eq!(2, batches[&("fcm-a".to_string(), "motion".to_string(), false)].len());
+        assert_eq!("4", batches[&("fcm-a".to_string(), "temperature-status".to_string(), false)][0].id);
+        assert_eq!("5", batches[&("fcm-a".to_string(), "temperature-status".to_string(), true)][0].id);
     }
 
     #[test]
@@ -403,6 +427,8 @@ mod tests {
         }
         assert_eq!(alarm_notification_body("temperature-status", 1), "Temperature sensor error");
         assert_eq!(alarm_notification_body("temperature-status", 2), "2 alarms: temperatureStatus");
+        assert_eq!(temperature_recovery_body(1), "Temperature sensor recovered");
+        assert_eq!(temperature_recovery_body(2), "2 temperature sensor recovery events");
         assert_eq!(alarm_notification_body("temperatureStatus", 2), "2 alarms: temperatureStatus");
     }
 }
