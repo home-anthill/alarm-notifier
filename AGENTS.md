@@ -74,15 +74,7 @@ ENV=testing RUST_BACKTRACE=full cargo test <test_name> -- --nocapture --test-thr
 
 Before running the service locally:
 
-1. **Start Redis** (required):
-   ```bash
-   # Option 1: Via Docker
-   docker run --name redis -p 6379:6379 -d redis redis-server \
-     --save 60 1 --loglevel warning --user redisuser on '>Password1!' '~*' '+@all'
-
-   # Option 2: Via Docker Compose (from home-anthill root)
-   cd sharded-mongodb-compose && docker compose up -d redis && cd ..
-   ```
+1. **Start Redis** using the [local development guide](../docs/local-development.md#9-deploy-local-docker-containers).
 
 2. **Generate Firebase service account key** (for FCM notifications):
    - Visit [Firebase Console](https://console.firebase.google.com/)
